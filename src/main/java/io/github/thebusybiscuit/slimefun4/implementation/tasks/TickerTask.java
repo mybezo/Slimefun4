@@ -92,8 +92,17 @@ public class TickerTask implements Runnable {
 
     private final Deque<WaitingEntry> waiting = new ConcurrentLinkedDeque<>();
 
-    private final ExecutorService tickExecutor =
-            Executors.newSingleThreadExecutor(runnable -> new Thread(runnable, "Slimefun - Ticker Thread"));
+    /**
+     * The thread of {@link #tickExecutor}. A whole tick cycle runs on this thread,
+     * so the machines are ticked directly instead of handing every single block over to it.
+     */
+    private volatile Thread tickerThread;
+
+    private final ExecutorService tickExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "Slimefun - Ticker Thread");
+        tickerThread = thread;
+        return thread;
+    });
 
     /**
      * @see #stepTo(WaitingEntry, boolean)
@@ -180,6 +189,18 @@ public class TickerTask implements Runnable {
 
         running = true;
 
+        try {
+            // Run the whole cycle on the ticker thread, the machines are then ticked without a hand-over per block
+            tickExecutor.execute(this::tickCycle);
+        } catch (RejectedExecutionException x) {
+            reset();
+        }
+    }
+
+    /**
+     * This runs one tick cycle of all the machines, on the ticker thread.
+     */
+    private void tickCycle() {
         try {
             flushWaitingEntries(); // Entries not executed during the last tick freeze
             Slimefun.getProfiler().start();
@@ -390,7 +411,15 @@ public class TickerTask implements Runnable {
             long timestamp = profiling ? Slimefun.getProfiler().newEntry() : 0;
 
             try {
-                CompletableFuture.runAsync(() -> tickBlock(entry), tickExecutor).get(timeout, timeUnit);
+                if (Thread.currentThread() == tickerThread) {
+                    // Already on the ticker thread, tick directly and check the duration afterwards
+                    long start = System.nanoTime();
+                    tickBlock(entry);
+                    checkDuration(l, item, start, timeout, timeUnit);
+                } else {
+                    CompletableFuture.runAsync(() -> tickBlock(entry), tickExecutor)
+                            .get(timeout, timeUnit);
+                }
             } catch (TimeoutException e) {
                 reportTimeout(l, item, timeout, timeUnit, e);
             } catch (Exception | LinkageError x) {
@@ -460,6 +489,22 @@ public class TickerTask implements Runnable {
             case HOURS -> " hours";
             case DAYS -> " days";
         };
+    }
+
+    /**
+     * Reports a machine that was ticked directly on the ticker thread and took longer than the timeout.
+     */
+    private void checkDuration(Location l, SlimefunItem item, long start, long timeout, TimeUnit timeUnit) {
+        long elapsed = System.nanoTime() - start;
+
+        if (elapsed > timeUnit.toNanos(timeout)) {
+            reportTimeout(
+                    l,
+                    item,
+                    timeout,
+                    timeUnit,
+                    new TimeoutException("The machine took " + TimeUnit.NANOSECONDS.toMillis(elapsed) + "ms"));
+        }
     }
 
     private void reportTimeout(Location l, SlimefunItem item, long timeout, TimeUnit timeUnit, TimeoutException e) {
