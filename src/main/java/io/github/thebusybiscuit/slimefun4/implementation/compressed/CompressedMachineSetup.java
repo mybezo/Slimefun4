@@ -64,6 +64,7 @@ import org.bukkit.inventory.meta.ItemMeta;
  * </ul>
  *
  * The recipes use the Compressor: x8 = 8 of the original, x16 = 2 of x8, x32 = 2 of x16, x64 = 2 of x32.
+ * The Grind Stone turns them back: x64 = 2 of x32, ..., x8 = 8 of the original.
  *
  * @author mybezo
  */
@@ -144,6 +145,7 @@ public final class CompressedMachineSetup {
 
         // Missing options are added to the file, existing values are kept
         config.setDefaultValue("enabled", true);
+        config.setDefaultValue("uncompress-in-grind-stone", true);
         for (int multiplier : MULTIPLIERS) {
             config.setDefaultValue("multipliers.x" + multiplier, true);
         }
@@ -168,6 +170,8 @@ public final class CompressedMachineSetup {
         if (enabled.isEmpty()) {
             return;
         }
+
+        boolean uncompress = config.getBoolean("uncompress-in-grind-stone");
 
         // Only the highest multiplier of every item is listed in the guide
         ItemGroup guideGroup = new ItemGroup(
@@ -237,6 +241,13 @@ public final class CompressedMachineSetup {
 
                     multipliers.put(item.getId(), multiplier);
                     count++;
+
+                    if (uncompress) {
+                        // 1 compressed item is turned back into the items it was made of
+                        RecipeType.GRIND_STONE.register(
+                                new ItemStack[] {new CustomItemStack(itemStack, 1)},
+                                new CustomItemStack(previous, multiplier / previousMultiplier));
+                    }
 
                     previous = itemStack;
                     previousMultiplier = multiplier;
