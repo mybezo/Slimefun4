@@ -168,6 +168,10 @@ actionbar:
 messages:
   tick-rate: "Tick rate: %tick-rate%"
   tick-query: "Tick Freeze: %mode%, Tick rate: %tick-rate%"
+  tick-speed-set: "&e%id% &e的速度现在为 &f%speed%x"
+  tick-speed-set-all: "&e已将 &f%count% &e台机器的速度设置为 &f%speed%x"
+  tick-speed-query: "&e%id% 的速度: &f%speed%x"
+  tick-speed-invalid: "&c速度必须大于 0"
   android-no-permission: "&c你的机器人在某个你没有权限的领地/地皮中无法工作, 机器人已自动暂停运行."
   not-researched: '&4你的知识还不足以理解这个物品. &c你需要先解锁 &f"%item%"&f'
   not-enough-xp: '&4你没有足够的经验来解锁这个研究'

@@ -16,7 +16,17 @@ public class BatchCraftingOperation extends CraftingOperation {
 
     public BatchCraftingOperation(
             @Nonnull ItemStack[] ingredients, @Nonnull ItemStack[] results, int totalTicks, int batch) {
-        super(ingredients, results, totalTicks);
+        this(ingredients, results, totalTicks, batch, totalTicks);
+    }
+
+    /**
+     * @param baseTicks
+     *            The amount of ticks the recipe takes by default, used to keep the total energy cost constant
+     *            when {@code totalTicks} was changed by the speed multiplier
+     */
+    public BatchCraftingOperation(
+            @Nonnull ItemStack[] ingredients, @Nonnull ItemStack[] results, int totalTicks, int batch, int baseTicks) {
+        super(ingredients, results, totalTicks, baseTicks);
         this.batch = Math.max(1, batch);
     }
 

@@ -18,6 +18,7 @@ public class CraftingOperation implements MachineOperation {
     private final ItemStack[] results;
 
     private final int totalTicks;
+    private final int baseTicks;
     private int currentTicks = 0;
 
     public CraftingOperation(@Nonnull MachineRecipe recipe) {
@@ -25,6 +26,18 @@ public class CraftingOperation implements MachineOperation {
     }
 
     public CraftingOperation(@Nonnull ItemStack[] ingredients, @Nonnull ItemStack[] results, int totalTicks) {
+        this(ingredients, results, totalTicks, totalTicks);
+    }
+
+    /**
+     * @param totalTicks
+     *            The actual amount of ticks this operation takes
+     * @param baseTicks
+     *            The amount of ticks the recipe takes by default, used to keep the total energy cost constant
+     *            when {@code totalTicks} was overridden
+     */
+    public CraftingOperation(
+            @Nonnull ItemStack[] ingredients, @Nonnull ItemStack[] results, int totalTicks, int baseTicks) {
         Validate.notEmpty(ingredients, "The Ingredients array cannot be empty or null");
         Validate.notEmpty(results, "The results array cannot be empty or null");
         Validate.isTrue(
@@ -34,6 +47,7 @@ public class CraftingOperation implements MachineOperation {
         this.ingredients = ingredients;
         this.results = results;
         this.totalTicks = totalTicks;
+        this.baseTicks = baseTicks;
     }
 
     @Override
@@ -55,6 +69,13 @@ public class CraftingOperation implements MachineOperation {
     @Override
     public int getProgress() {
         return currentTicks;
+    }
+
+    /**
+     * @return The amount of ticks the recipe takes by default, before any override
+     */
+    public int getBaseTicks() {
+        return baseTicks;
     }
 
     @Override

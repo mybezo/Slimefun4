@@ -16,6 +16,7 @@ import io.github.thebusybiscuit.slimefun4.core.attributes.MachineProcessHolder;
 import io.github.thebusybiscuit.slimefun4.core.handlers.BlockBreakHandler;
 import io.github.thebusybiscuit.slimefun4.core.machines.MachineProcessor;
 import io.github.thebusybiscuit.slimefun4.core.networks.energy.EnergyNetComponentType;
+import io.github.thebusybiscuit.slimefun4.core.services.MachineSpeedService;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import io.github.thebusybiscuit.slimefun4.implementation.compressed.CompressedOutputs;
 import io.github.thebusybiscuit.slimefun4.implementation.handlers.SimpleBlockBreakHandler;
@@ -519,11 +520,7 @@ public abstract class AContainer extends SlimefunItem
         CraftingOperation currentOperation = processor.getOperation(b);
 
         if (currentOperation != null) {
-            boolean charged = currentOperation instanceof BatchCraftingOperation batchOperation
-                    ? takeCharge(b.getLocation(), (long) getEnergyConsumption() * batchOperation.getBatch())
-                    : takeCharge(b.getLocation());
-
-            if (charged) {
+            if (takeOperationCharge(b.getLocation(), currentOperation)) {
 
                 if (!currentOperation.isFinished()) {
                     processor.updateProgressBar(inv, getProgressSlot(), currentOperation);
@@ -549,6 +546,7 @@ public abstract class AContainer extends SlimefunItem
                 currentOperation = findNextBatch(inv, compressedMultiplier);
 
                 if (currentOperation != null) {
+                    currentOperation = applySpeed(currentOperation);
                     processor.startOperation(b, currentOperation);
                     processor.updateProgressBar(inv, getProgressSlot(), currentOperation);
                 }
@@ -559,7 +557,7 @@ public abstract class AContainer extends SlimefunItem
             MachineRecipe next = findNextRecipe(inv);
 
             if (next != null) {
-                currentOperation = new CraftingOperation(next);
+                currentOperation = applySpeed(new CraftingOperation(next));
                 processor.startOperation(b, currentOperation);
 
                 // Fixes #3534 - Update indicator immediately
@@ -603,6 +601,49 @@ public abstract class AContainer extends SlimefunItem
         } else {
             return true;
         }
+    }
+
+    /**
+     * This takes the energy of one tick of the given operation.
+     * Batches consume the energy of every recipe in them.
+     * If the duration of the operation was changed by the speed multiplier, the energy per tick is scaled
+     * so that the total energy of the operation stays the same.
+     */
+    private boolean takeOperationCharge(@Nonnull Location l, @Nonnull CraftingOperation operation) {
+        long perTick = getEnergyConsumption();
+
+        if (operation instanceof BatchCraftingOperation batchOperation) {
+            perTick *= batchOperation.getBatch();
+        }
+
+        if (operation.getBaseTicks() == operation.getTotalTicks()) {
+            return operation instanceof BatchCraftingOperation ? takeCharge(l, perTick) : takeCharge(l);
+        }
+
+        return takeCharge(
+                l,
+                MachineSpeedService.getEnergyForTick(
+                        perTick, operation.getBaseTicks(), operation.getTotalTicks(), operation.getProgress()));
+    }
+
+    /**
+     * This applies the speed multiplier of this machine to a freshly created operation.
+     */
+    @Nonnull
+    private CraftingOperation applySpeed(@Nonnull CraftingOperation operation) {
+        int base = operation.getBaseTicks();
+        int ticks = Slimefun.getMachineSpeedService().getTicks(getId(), base);
+
+        if (ticks == operation.getTotalTicks()) {
+            return operation;
+        }
+
+        if (operation instanceof BatchCraftingOperation batchOperation) {
+            return new BatchCraftingOperation(
+                    operation.getIngredients(), operation.getResults(), ticks, batchOperation.getBatch(), base);
+        }
+
+        return new CraftingOperation(operation.getIngredients(), operation.getResults(), ticks, base);
     }
 
     protected MachineRecipe findNextRecipe(BlockMenu inv) {
