@@ -45,4 +45,23 @@ class MachineTickServiceTest {
         Assertions.assertEquals(8, service.getTicks("ELECTRIC_ORE_GRINDER", 8));
         Assertions.assertEquals(8, service.getTicks("ELECTRIC_FURNACE", 8));
     }
+
+    @Test
+    void totalEnergyStaysTheSame() {
+        for (int perTick : new int[] {1, 7, 30, 512}) {
+            for (int base : new int[] {1, 8, 20}) {
+                for (int ticks : new int[] {1, 3, 4, 8, 40}) {
+                    long sum = 0;
+
+                    for (int progress = 0; progress <= ticks; progress++) {
+                        long amount = MachineTickService.getEnergyForTick(perTick, base, ticks, progress);
+                        Assertions.assertTrue(amount >= 0);
+                        sum += amount;
+                    }
+
+                    Assertions.assertEquals((base + 1L) * perTick, sum);
+                }
+            }
+        }
+    }
 }

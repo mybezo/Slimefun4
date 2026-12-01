@@ -16,6 +16,7 @@ import io.github.thebusybiscuit.slimefun4.core.attributes.MachineProcessHolder;
 import io.github.thebusybiscuit.slimefun4.core.handlers.BlockBreakHandler;
 import io.github.thebusybiscuit.slimefun4.core.machines.MachineProcessor;
 import io.github.thebusybiscuit.slimefun4.core.networks.energy.EnergyNetComponentType;
+import io.github.thebusybiscuit.slimefun4.core.services.MachineTickService;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import io.github.thebusybiscuit.slimefun4.implementation.handlers.SimpleBlockBreakHandler;
 import io.github.thebusybiscuit.slimefun4.implementation.operations.CraftingOperation;
@@ -373,7 +374,7 @@ public abstract class AContainer extends SlimefunItem
         CraftingOperation currentOperation = processor.getOperation(b);
 
         if (currentOperation != null) {
-            if (takeCharge(b.getLocation())) {
+            if (takeOperationCharge(b.getLocation(), currentOperation)) {
 
                 if (!currentOperation.isFinished()) {
                     processor.updateProgressBar(inv, 22, currentOperation);
@@ -395,7 +396,8 @@ public abstract class AContainer extends SlimefunItem
                 currentOperation = new CraftingOperation(
                         next.getInput(),
                         next.getOutput(),
-                        Slimefun.getMachineTickService().getTicks(getId(), next.getTicks()));
+                        Slimefun.getMachineTickService().getTicks(getId(), next.getTicks()),
+                        next.getTicks());
                 processor.startOperation(b, currentOperation);
 
                 // Fixes #3534 - Update indicator immediately
@@ -414,14 +416,37 @@ public abstract class AContainer extends SlimefunItem
     protected boolean takeCharge(@Nonnull Location l) {
         Validate.notNull(l, "Can't attempt to take charge from a null location!");
 
+        return takeCharge(l, getEnergyConsumption());
+    }
+
+    /**
+     * This takes the energy of one tick of the given operation.
+     * If the duration of the operation was overridden, the energy per tick is scaled so that
+     * the total energy of the operation stays the same.
+     */
+    private boolean takeOperationCharge(@Nonnull Location l, @Nonnull CraftingOperation operation) {
+        if (operation.getBaseTicks() == operation.getTotalTicks()) {
+            return takeCharge(l);
+        }
+
+        return takeCharge(
+                l,
+                MachineTickService.getEnergyForTick(
+                        getEnergyConsumption(),
+                        operation.getBaseTicks(),
+                        operation.getTotalTicks(),
+                        operation.getProgress()));
+    }
+
+    private boolean takeCharge(@Nonnull Location l, long amount) {
         if (isChargeable()) {
             long charge = getChargeLong(l);
 
-            if (charge < getEnergyConsumption()) {
+            if (charge < amount) {
                 return false;
             }
 
-            setCharge(l, (long) charge - getEnergyConsumption());
+            setCharge(l, charge - amount);
             return true;
         } else {
             return true;

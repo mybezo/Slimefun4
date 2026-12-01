@@ -37,6 +37,8 @@ public class MachineTickService {
                         + "operation takes. 1 Slimefun tick = 'URID.custom-ticker-delay' Minecraft ticks\n"
                         + "(10 by default, which is 0.5 seconds).\n"
                         + "Example: ELECTRIC_ORE_GRINDER: 4 means every operation takes 4 ticks (2 seconds).\n"
+                        + "The total energy needed per item stays the same:\n"
+                        + "a faster machine consumes more energy per tick.\n"
                         + "-1 means the machine keeps the duration of its recipes.\n"
                         + "The minimum is 1. Changes require a server restart.");
         config.getConfiguration().options().copyHeader(true);
@@ -95,6 +97,30 @@ public class MachineTickService {
      */
     public int getTicks(@Nonnull String id, int recipeTicks) {
         return overrides.getOrDefault(id, recipeTicks);
+    }
+
+    /**
+     * Calculates how much energy has to be taken at the given progress of an operation so that the
+     * <b>total</b> energy of the operation stays the same as without an override.
+     * A machine takes charge on every tick of an operation including the finishing one,
+     * so an operation has {@code ticks + 1} charging ticks.
+     * The total is spread over the new amount of ticks without rounding errors.
+     *
+     * @param perTick
+     *            The energy the machine consumes per tick by default
+     * @param baseTicks
+     *            The default duration of the recipe
+     * @param newTicks
+     *            The configured duration
+     * @param progress
+     *            The current progress of the operation (starting at 0)
+     *
+     * @return The amount of energy to take on this tick
+     */
+    public static long getEnergyForTick(long perTick, int baseTicks, int newTicks, int progress) {
+        long total = (baseTicks + 1L) * perTick;
+        long steps = newTicks + 1L;
+        return ((progress + 1L) * total) / steps - (progress * total) / steps;
     }
 
     /**
