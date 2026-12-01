@@ -29,6 +29,7 @@ import io.github.thebusybiscuit.slimefun4.core.services.CustomItemDataService;
 import io.github.thebusybiscuit.slimefun4.core.services.CustomTextureService;
 import io.github.thebusybiscuit.slimefun4.core.services.ItemStackService;
 import io.github.thebusybiscuit.slimefun4.core.services.LocalizationService;
+import io.github.thebusybiscuit.slimefun4.core.services.MachineTickService;
 import io.github.thebusybiscuit.slimefun4.core.services.MetricsService;
 import io.github.thebusybiscuit.slimefun4.core.services.MinecraftRecipeService;
 import io.github.thebusybiscuit.slimefun4.core.services.PerWorldSettingsService;
@@ -183,6 +184,7 @@ public final class Slimefun extends JavaPlugin implements SlimefunAddon, ICompat
     private final CustomItemDataService itemDataService = new CustomItemDataService(this, "slimefun_item");
     private final BlockDataService blockDataService = new BlockDataService(this, "slimefun_block");
     private final CustomTextureService textureService = new CustomTextureService(new Config(this, "item-models.yml"));
+    private final MachineTickService machineTickService = new MachineTickService(new Config(this, "machine-ticks.yml"));
     private final GitHubService gitHubService = new GitHubService("SlimefunGuguProject/Slimefun4");
     private final UpdaterService updaterService =
             new UpdaterService(this, getDescription().getVersion(), getFile());
@@ -395,6 +397,7 @@ public final class Slimefun extends JavaPlugin implements SlimefunAddon, ICompat
                 new SlimefunStartupTask(this, () -> {
                     sqlProfiler.initSlowSqlCheck(this);
                     textureService.register(registry.getAllSlimefunItems(), true);
+                    machineTickService.register(registry.getAllSlimefunItems(), true);
                     permissionsService.update(registry.getAllSlimefunItems(), true);
                     soundService.reload(true);
 
@@ -901,6 +904,11 @@ public final class Slimefun extends JavaPlugin implements SlimefunAddon, ICompat
     public static @Nonnull CustomTextureService getItemTextureService() {
         validateInstance();
         return instance.textureService;
+    }
+
+    public static @Nonnull MachineTickService getMachineTickService() {
+        validateInstance();
+        return instance.machineTickService;
     }
 
     public static @Nonnull PermissionsService getPermissionsService() {

@@ -392,7 +392,10 @@ public abstract class AContainer extends SlimefunItem
             MachineRecipe next = findNextRecipe(inv);
 
             if (next != null) {
-                currentOperation = new CraftingOperation(next);
+                currentOperation = new CraftingOperation(
+                        next.getInput(),
+                        next.getOutput(),
+                        Slimefun.getMachineTickService().getTicks(getId(), next.getTicks()));
                 processor.startOperation(b, currentOperation);
 
                 // Fixes #3534 - Update indicator immediately
