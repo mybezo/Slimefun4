@@ -92,6 +92,11 @@ public class ProduceCollector extends AContainer implements RecipeDisplayItem {
     }
 
     @Override
+    public boolean hasSpeedMultiplier() {
+        return false;
+    }
+
+    @Override
     public void preRegister() {
         addItemHandler(new BlockTicker() {
 

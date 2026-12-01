@@ -34,6 +34,14 @@ public class MachineSpeedService {
     private final Map<String, Double> multipliers = new ConcurrentHashMap<>();
     private final Set<String> machineIds = ConcurrentHashMap.newKeySet();
 
+    private static final double SMOOTHING = 0.3;
+
+    private volatile boolean auto = false;
+    private volatile boolean generators = true;
+    private volatile double maxFactor = 8.0;
+    private volatile double factor = 1.0;
+    private volatile long lastCycle = 0;
+
     public MachineSpeedService(@Nonnull Config config) {
         this.config = config;
         config.getConfiguration()
@@ -43,11 +51,18 @@ public class MachineSpeedService {
                         + "2.0 = twice as fast, 0.5 = twice as slow, 1.0 = default speed.\n"
                         + "Example: ELECTRIC_ORE_GRINDER: 2.0 makes a 4 second recipe take 2 seconds.\n"
                         + "The ratio between the recipes of a machine is preserved.\n"
+                        + "Compressed machines use the multiplier of their original machine.\n"
                         + "One operation takes at least 1 Slimefun tick\n"
                         + "(1 tick = 'URID.custom-ticker-delay' Minecraft ticks, 10 by default = 0.5 seconds).\n"
                         + "The total energy needed per item stays the same:\n"
                         + "a faster machine consumes more energy per tick.\n"
-                        + "Changes require a server restart.");
+                        + "\n"
+                        + "settings.auto: measures how much longer a Slimefun tick cycle takes than it should\n"
+                        + "(because many machines are ticking) and speeds up the machines by that factor, so\n"
+                        + "a recipe takes the same real time as on a light server.\n"
+                        + "settings.max-factor: the highest factor the automatic mode may use.\n"
+                        + "settings.generators: whether generators produce the same factor more energy per tick.\n"
+                        + "Use '/sf tick speed reload' to apply changes made to this file.");
         config.getConfiguration().options().copyHeader(true);
     }
 
@@ -63,9 +78,16 @@ public class MachineSpeedService {
         multipliers.clear();
         machineIds.clear();
 
+        config.setDefaultValue("settings.auto", false);
+        config.setDefaultValue("settings.max-factor", 8.0);
+        config.setDefaultValue("settings.generators", true);
+        loadSettings();
+
         for (SlimefunItem item : items) {
             // Compressed machines use the speed of their original machine
-            if (item instanceof AContainer machine && machine.getCompressedBase() == null) {
+            if (item instanceof AContainer machine
+                    && machine.getCompressedBase() == null
+                    && machine.hasSpeedMultiplier()) {
                 machineIds.add(item.getId());
                 config.setDefaultValue(item.getId(), DEFAULT);
                 double multiplier = config.getConfiguration().getDouble(item.getId(), DEFAULT);
@@ -84,6 +106,122 @@ public class MachineSpeedService {
         if (save) {
             config.save();
         }
+    }
+
+    private void loadSettings() {
+        auto = config.getConfiguration().getBoolean("settings.auto", false);
+        generators = config.getConfiguration().getBoolean("settings.generators", true);
+        double max = config.getConfiguration().getDouble("settings.max-factor", 8.0);
+        maxFactor = max >= 1 && !Double.isInfinite(max) ? max : 8.0;
+        factor = 1.0;
+        lastCycle = 0;
+    }
+
+    /**
+     * This reloads the machine-speed.yml file.
+     *
+     * @return The amount of machines which have a multiplier now
+     */
+    public int reload() {
+        config.reload();
+        multipliers.clear();
+        loadSettings();
+
+        for (String id : machineIds) {
+            double multiplier = config.getConfiguration().getDouble(id, DEFAULT);
+
+            if (!setMultiplier(id, multiplier)) {
+                Slimefun.logger()
+                        .log(
+                                Level.WARNING,
+                                "Invalid value ''{0}'' for ''{1}'' in machine-speed.yml, it must be greater than 0."
+                                        + " Using the default speed.",
+                                new Object[] {multiplier, id});
+            }
+        }
+
+        return multipliers.size();
+    }
+
+    /**
+     * Calculates the next smoothed factor.
+     *
+     * @param current
+     *            The current factor
+     * @param ratio
+     *            How many times longer the last cycle took than expected
+     * @param max
+     *            The highest allowed factor
+     *
+     * @return The new factor, between 1 and {@code max}
+     */
+    static double nextFactor(double current, double ratio, double max) {
+        double target = ratio >= 1.0 ? Math.min(max, ratio) : 1.0;
+        return Math.max(1.0, Math.min(max, current + SMOOTHING * (target - current)));
+    }
+
+    /**
+     * This is called by the {@link io.github.thebusybiscuit.slimefun4.implementation.tasks.TickerTask}
+     * every time a tick cycle starts. It measures the time since the last cycle.
+     *
+     * @param now
+     *            The current {@link System#nanoTime()}
+     * @param tickRate
+     *            The amount of Minecraft ticks a cycle should take
+     */
+    public void recordCycle(long now, int tickRate) {
+        long last = lastCycle;
+        lastCycle = now;
+
+        if (!auto || last == 0 || tickRate < 1) {
+            return;
+        }
+
+        double expected = tickRate * 50_000_000.0;
+        factor = nextFactor(factor, (now - last) / expected, maxFactor);
+    }
+
+    public boolean isAuto() {
+        return auto;
+    }
+
+    public boolean isGenerators() {
+        return generators;
+    }
+
+    public double getMaxFactor() {
+        return maxFactor;
+    }
+
+    /**
+     * @return The current automatic factor, 1 if the automatic mode is off
+     */
+    public double getFactor() {
+        return auto ? factor : 1.0;
+    }
+
+    /**
+     * Turns the automatic mode on or off and saves it to the file.
+     */
+    public void setAuto(boolean enabled) {
+        auto = enabled;
+        factor = 1.0;
+        lastCycle = 0;
+        config.setValue("settings.auto", enabled);
+        config.save();
+    }
+
+    /**
+     * Scales the energy generated by a provider in one tick by the automatic factor.
+     */
+    public long scaleGeneration(long energy) {
+        double f = getFactor();
+
+        if (!generators || f <= 1.0 || energy <= 0) {
+            return energy;
+        }
+
+        return (long) Math.min(Long.MAX_VALUE / 4.0, Math.round(energy * f));
     }
 
     /**
@@ -171,17 +309,17 @@ public class MachineSpeedService {
      * @param recipeTicks
      *            The duration of the recipe
      *
-     * @return The recipe duration divided by the configured multiplier, rounded, but at least 1
-     *         (the recipe duration itself if no multiplier was configured)
+     * @return The recipe duration divided by the configured multiplier and the automatic factor, rounded,
+     *         but at least 1 (the recipe duration itself if the speed is 1)
      */
     public int getTicks(@Nonnull String id, int recipeTicks) {
-        Double multiplier = multipliers.get(id);
+        double speed = multipliers.getOrDefault(id, DEFAULT) * getFactor();
 
-        if (multiplier == null) {
+        if (speed == DEFAULT) {
             return recipeTicks;
         }
 
-        return (int) Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(recipeTicks / multiplier)));
+        return (int) Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(recipeTicks / speed)));
     }
 
     /**

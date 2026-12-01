@@ -620,10 +620,25 @@ public abstract class AContainer extends SlimefunItem
             return operation instanceof BatchCraftingOperation ? takeCharge(l, perTick) : takeCharge(l);
         }
 
-        return takeCharge(
-                l,
-                MachineSpeedService.getEnergyForTick(
-                        perTick, operation.getBaseTicks(), operation.getTotalTicks(), operation.getProgress()));
+        long amount = MachineSpeedService.getEnergyForTick(
+                perTick, operation.getBaseTicks(), operation.getTotalTicks(), operation.getProgress());
+
+        // A machine can never hold more than its capacity, otherwise it would never get enough energy
+        if (getCapacity() > 0) {
+            amount = Math.min(amount, getCapacity());
+        }
+
+        return takeCharge(l, amount);
+    }
+
+    /**
+     * This returns whether the speed multiplier of {@code machine-speed.yml} has an effect on this machine.
+     * Machines which tick on their own, without using {@link CraftingOperation}, return false.
+     *
+     * @return Whether this machine supports the speed multiplier
+     */
+    public boolean hasSpeedMultiplier() {
+        return true;
     }
 
     /**

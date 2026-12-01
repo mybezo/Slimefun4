@@ -230,6 +230,9 @@ messages:
   tick-speed-set-all: '&eSpeed of &f%count% &emachines is now &f%speed%x'
   tick-speed-query: '&e%id% speed: &f%speed%x'
   tick-speed-invalid: '&cThe speed must be greater than 0'
+  tick-speed-reload: '&eReloaded machine-speed.yml, %count% machines have a custom speed'
+  tick-speed-auto: '&eAutomatic speed compensation: %mode%'
+  tick-speed-status: '&eAutomatic speed: &f%auto% &e| Factor: &f%factor%x &e(max &f%max%x&e) | Generators: &f%generators%'
   wrong-world: 'Not in the same world! Cannot highlight the block!'
 
   multi-tool:

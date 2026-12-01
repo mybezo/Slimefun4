@@ -202,6 +202,7 @@ public class TickerTask implements Runnable {
      */
     private void tickCycle() {
         try {
+            Slimefun.getMachineSpeedService().recordCycle(System.nanoTime(), tickRate);
             flushWaitingEntries(); // Entries not executed during the last tick freeze
             Slimefun.getProfiler().start();
             Set<BlockTicker> tickers = new HashSet<>();

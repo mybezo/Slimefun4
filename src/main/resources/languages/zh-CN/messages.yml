@@ -172,6 +172,9 @@ messages:
   tick-speed-set-all: "&e已将 &f%count% &e台机器的速度设置为 &f%speed%x"
   tick-speed-query: "&e%id% 的速度: &f%speed%x"
   tick-speed-invalid: "&c速度必须大于 0"
+  tick-speed-reload: "&e已重新加载 machine-speed.yml, %count% 台机器使用自定义速度"
+  tick-speed-auto: "&e自动速度补偿: %mode%"
+  tick-speed-status: "&e自动速度: &f%auto% &e| 系数: &f%factor%x &e(最大 &f%max%x&e) | 发电机: &f%generators%"
   android-no-permission: "&c你的机器人在某个你没有权限的领地/地皮中无法工作, 机器人已自动暂停运行."
   not-researched: '&4你的知识还不足以理解这个物品. &c你需要先解锁 &f"%item%"&f'
   not-enough-xp: '&4你没有足够的经验来解锁这个研究'

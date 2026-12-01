@@ -202,6 +202,10 @@ public class TickCommand extends SubCommand {
             return;
         }
 
+        if (onSpeedSetting(sender, service, args)) {
+            return;
+        }
+
         boolean all = args[2].equalsIgnoreCase("all");
         String id = args[2].toUpperCase(Locale.ROOT);
 
@@ -261,13 +265,65 @@ public class TickCommand extends SubCommand {
         }
     }
 
+    /**
+     * Handles {@code reload}, {@code status} and {@code auto <on|off>}.
+     *
+     * @return Whether the arguments were one of these
+     */
+    private boolean onSpeedSetting(
+            @Nonnull CommandSender sender, @Nonnull MachineSpeedService service, @Nonnull String[] args) {
+        if (args.length == 3 && args[2].equalsIgnoreCase("reload")) {
+            int count = service.reload();
+            Slimefun.getLocalization()
+                    .sendMessage(
+                            sender,
+                            "messages.tick-speed-reload",
+                            true,
+                            msg -> msg.replace("%count%", String.valueOf(count)));
+            return true;
+        }
+
+        if (args.length == 3 && args[2].equalsIgnoreCase("status")) {
+            Slimefun.getLocalization()
+                    .sendMessage(
+                            sender,
+                            "messages.tick-speed-status",
+                            true,
+                            msg -> msg.replace("%auto%", service.isAuto() ? "ON" : "OFF")
+                                    .replace("%factor%", String.format(Locale.ROOT, "%.2f", service.getFactor()))
+                                    .replace("%max%", String.valueOf(service.getMaxFactor()))
+                                    .replace("%generators%", service.isGenerators() ? "ON" : "OFF"));
+            return true;
+        }
+
+        if (args[2].equalsIgnoreCase("auto")) {
+            if (args.length == 4 && (args[3].equalsIgnoreCase("on") || args[3].equalsIgnoreCase("off"))) {
+                boolean enabled = args[3].equalsIgnoreCase("on");
+                service.setAuto(enabled);
+                Slimefun.getLocalization()
+                        .sendMessage(
+                                sender,
+                                "messages.tick-speed-auto",
+                                true,
+                                msg -> msg.replace("%mode%", enabled ? "ON" : "OFF"));
+            } else {
+                sendSpeedUsage(sender);
+            }
+            return true;
+        }
+
+        return false;
+    }
+
     private void sendSpeedUsage(@Nonnull CommandSender sender) {
         Slimefun.getLocalization()
                 .sendMessage(
                         sender,
                         "messages.usage",
                         true,
-                        msg -> msg.replace("%usage%", "/sf tick speed (<machine id> | all) <multiplier>"));
+                        msg -> msg.replace(
+                                "%usage%",
+                                "/sf tick speed (<machine id> | all) <multiplier> | auto <on|off> | status | reload"));
     }
 
     @Nonnull

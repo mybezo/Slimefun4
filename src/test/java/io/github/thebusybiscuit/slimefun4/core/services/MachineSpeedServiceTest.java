@@ -96,6 +96,35 @@ class MachineSpeedServiceTest {
     }
 
     @Test
+    void nextFactorIsSmoothedAndClamped() {
+        Assertions.assertEquals(1.0, MachineSpeedService.nextFactor(1.0, 0.5, 8.0));
+        Assertions.assertEquals(1.9, MachineSpeedService.nextFactor(1.0, 4.0, 8.0), 1e-9);
+        Assertions.assertEquals(8.0, MachineSpeedService.nextFactor(8.0, 100.0, 8.0));
+        Assertions.assertEquals(1.0, MachineSpeedService.nextFactor(1.0, Double.NaN, 8.0));
+    }
+
+    @Test
+    void automaticFactorSpeedsUpMachinesAndGenerators(@TempDir Path dir) {
+        MachineSpeedService service = create(dir);
+        service.setAuto(true);
+
+        // Cycles which take 2 seconds instead of 0.5 seconds (tick rate 10)
+        long now = 1_000_000_000L;
+        for (int i = 0; i < 40; i++) {
+            service.recordCycle(now, 10);
+            now += 2_000_000_000L;
+        }
+
+        Assertions.assertEquals(4.0, service.getFactor(), 0.01);
+        Assertions.assertEquals(2, service.getTicks("ELECTRIC_ORE_GRINDER", 8));
+        Assertions.assertEquals(120, service.scaleGeneration(30));
+
+        service.setAuto(false);
+        Assertions.assertEquals(8, service.getTicks("ELECTRIC_ORE_GRINDER", 8));
+        Assertions.assertEquals(30, service.scaleGeneration(30));
+    }
+
+    @Test
     void totalEnergyStaysTheSame() {
         for (int perTick : new int[] {1, 7, 30, 512}) {
             for (int base : new int[] {1, 8, 20}) {

@@ -69,7 +69,7 @@ class SlimefunTabCompleter implements TabCompleter {
             } else if (args[0].equalsIgnoreCase("tick") && args[1].equalsIgnoreCase("speed")) {
                 List<String> ids =
                         new ArrayList<>(Slimefun.getMachineSpeedService().getMachineIds());
-                ids.add(0, "all");
+                ids.addAll(0, List.of("all", "auto", "status", "reload"));
                 return createReturnList(ids, args[2]);
             } else {
                 // Returning null will make it fallback to the default arguments (all online players)
@@ -78,6 +78,10 @@ class SlimefunTabCompleter implements TabCompleter {
         } else if (args.length == 4 && args[0].equalsIgnoreCase("give")) {
             return createReturnList(Arrays.asList("1", "2", "4", "8", "16", "32", "64"), args[3]);
         } else if (args.length == 4 && args[0].equalsIgnoreCase("tick") && args[1].equalsIgnoreCase("speed")) {
+            if (args[2].equalsIgnoreCase("auto")) {
+                return createReturnList(Arrays.asList("on", "off"), args[3]);
+            }
+
             return createReturnList(Arrays.asList("0.5", "1", "2", "4", "8"), args[3]);
         } else {
             // Returning null will make it fallback to the default arguments (all online players)

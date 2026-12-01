@@ -32,6 +32,11 @@ public class ChargingBench extends AContainer {
     }
 
     @Override
+    public boolean hasSpeedMultiplier() {
+        return false;
+    }
+
+    @Override
     protected void tick(Block b) {
         if (getCharge(b.getLocation()) < getEnergyConsumption()) {
             return;

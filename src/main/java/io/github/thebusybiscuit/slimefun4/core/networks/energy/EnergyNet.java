@@ -293,7 +293,8 @@ public class EnergyNet extends Network implements HologramOwner {
                     continue;
                 }
 
-                long energy = provider.getGeneratedOutputLong(loc, data);
+                long energy =
+                        Slimefun.getMachineSpeedService().scaleGeneration(provider.getGeneratedOutputLong(loc, data));
 
                 if (provider.isChargeable()) {
                     energy = NumberUtils.flowSafeAddition(energy, (long) provider.getChargeLong(loc));
