@@ -33,6 +33,7 @@ public class MachineSpeedService {
     private final Config config;
     private final Map<String, Double> multipliers = new ConcurrentHashMap<>();
     private final Set<String> machineIds = ConcurrentHashMap.newKeySet();
+    private final Set<String> externalIds = ConcurrentHashMap.newKeySet();
 
     private static final double SMOOTHING = 0.3;
 
@@ -88,19 +89,13 @@ public class MachineSpeedService {
             if (item instanceof AContainer machine
                     && machine.getCompressedBase() == null
                     && machine.hasSpeedMultiplier()) {
-                machineIds.add(item.getId());
-                config.setDefaultValue(item.getId(), DEFAULT);
-                double multiplier = config.getConfiguration().getDouble(item.getId(), DEFAULT);
-
-                if (!setMultiplier(item.getId(), multiplier)) {
-                    Slimefun.logger()
-                            .log(
-                                    Level.WARNING,
-                                    "Invalid value ''{0}'' for ''{1}'' in machine-speed.yml, it must be greater than 0."
-                                            + " Using the default speed.",
-                                    new Object[] {multiplier, item.getId()});
-                }
+                registerMachine(item.getId(), false);
             }
+        }
+
+        // Machines of addons which registered themselves with registerMachine(String)
+        for (String id : externalIds) {
+            registerMachine(id, false);
         }
 
         if (save) {
@@ -128,16 +123,7 @@ public class MachineSpeedService {
         loadSettings();
 
         for (String id : machineIds) {
-            double multiplier = config.getConfiguration().getDouble(id, DEFAULT);
-
-            if (!setMultiplier(id, multiplier)) {
-                Slimefun.logger()
-                        .log(
-                                Level.WARNING,
-                                "Invalid value ''{0}'' for ''{1}'' in machine-speed.yml, it must be greater than 0."
-                                        + " Using the default speed.",
-                                new Object[] {multiplier, id});
-            }
+            loadMultiplier(id);
         }
 
         return multipliers.size();
@@ -222,6 +208,56 @@ public class MachineSpeedService {
         }
 
         return (long) Math.min(Long.MAX_VALUE / 4.0, Math.round(energy * f));
+    }
+
+    private void registerMachine(@Nonnull String id, boolean external) {
+        if (external) {
+            externalIds.add(id);
+        }
+
+        machineIds.add(id);
+        config.setDefaultValue(id, DEFAULT);
+        loadMultiplier(id);
+    }
+
+    private void loadMultiplier(@Nonnull String id) {
+        double multiplier = config.getConfiguration().getDouble(id, DEFAULT);
+
+        if (!setMultiplier(id, multiplier)) {
+            Slimefun.logger()
+                    .log(
+                            Level.WARNING,
+                            "Invalid value ''{0}'' for ''{1}'' in machine-speed.yml, it must be greater than 0."
+                                    + " Using the default speed.",
+                            new Object[] {multiplier, id});
+        }
+    }
+
+    /**
+     * This allows an addon to register one of its own machines, which does not extend {@link AContainer},
+     * so that it appears in {@code machine-speed.yml} and can be configured with the commands.
+     * The addon then uses {@link #getTicks(String, int)} to get the duration of an operation
+     * and {@link #getSpeed(String)} to scale the energy it consumes per tick.
+     * The file is saved when Slimefun finished loading.
+     *
+     * @param id
+     *            The id of the machine
+     */
+    public void registerMachine(@Nonnull String id) {
+        registerMachine(id, true);
+    }
+
+    /**
+     * Returns the speed of a machine: its multiplier times the automatic factor.
+     * It is 1 if the machine runs at its default speed.
+     *
+     * @param id
+     *            The id of the machine
+     *
+     * @return The speed, greater than 0
+     */
+    public double getSpeed(@Nonnull String id) {
+        return multipliers.getOrDefault(id, DEFAULT) * getFactor();
     }
 
     /**

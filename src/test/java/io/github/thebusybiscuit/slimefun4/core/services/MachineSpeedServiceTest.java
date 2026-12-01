@@ -125,6 +125,20 @@ class MachineSpeedServiceTest {
     }
 
     @Test
+    void addonMachinesCanBeRegisteredAndConfigured(@TempDir Path dir) {
+        MachineSpeedService service = create(dir);
+        service.registerMachine("ADDON_MACHINE");
+
+        Assertions.assertTrue(service.isMachine("ADDON_MACHINE"));
+        Assertions.assertTrue(service.getMachineIds().contains("ADDON_MACHINE"));
+        Assertions.assertEquals(1.0, service.getSpeed("ADDON_MACHINE"));
+
+        Assertions.assertTrue(service.set("ADDON_MACHINE", 2.0));
+        Assertions.assertEquals(2.0, service.getSpeed("ADDON_MACHINE"));
+        Assertions.assertEquals(4, service.getTicks("ADDON_MACHINE", 8));
+    }
+
+    @Test
     void totalEnergyStaysTheSame() {
         for (int perTick : new int[] {1, 7, 30, 512}) {
             for (int base : new int[] {1, 8, 20}) {
