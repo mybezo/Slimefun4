@@ -139,11 +139,4 @@ public class MachineSpeedService {
         long steps = newTicks + 1L;
         return ((progress + 1L) * total) / steps - (progress * total) / steps;
     }
-
-    /**
-     * This overrides the value of a machine at runtime without touching the file.
-     */
-    void setOverride(@Nonnull String id, int ticks) {
-        load(id, ticks);
-    }
 }
