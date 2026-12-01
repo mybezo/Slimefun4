@@ -16,7 +16,7 @@ import io.github.thebusybiscuit.slimefun4.core.attributes.MachineProcessHolder;
 import io.github.thebusybiscuit.slimefun4.core.handlers.BlockBreakHandler;
 import io.github.thebusybiscuit.slimefun4.core.machines.MachineProcessor;
 import io.github.thebusybiscuit.slimefun4.core.networks.energy.EnergyNetComponentType;
-import io.github.thebusybiscuit.slimefun4.core.services.MachineTickService;
+import io.github.thebusybiscuit.slimefun4.core.services.MachineSpeedService;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import io.github.thebusybiscuit.slimefun4.implementation.handlers.SimpleBlockBreakHandler;
 import io.github.thebusybiscuit.slimefun4.implementation.operations.CraftingOperation;
@@ -396,7 +396,7 @@ public abstract class AContainer extends SlimefunItem
                 currentOperation = new CraftingOperation(
                         next.getInput(),
                         next.getOutput(),
-                        Slimefun.getMachineTickService().getTicks(getId(), next.getTicks()),
+                        Slimefun.getMachineSpeedService().getTicks(getId(), next.getTicks()),
                         next.getTicks());
                 processor.startOperation(b, currentOperation);
 
@@ -431,7 +431,7 @@ public abstract class AContainer extends SlimefunItem
 
         return takeCharge(
                 l,
-                MachineTickService.getEnergyForTick(
+                MachineSpeedService.getEnergyForTick(
                         getEnergyConsumption(),
                         operation.getBaseTicks(),
                         operation.getTotalTicks(),

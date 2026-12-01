@@ -11,36 +11,38 @@ import javax.annotation.Nonnull;
 import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.AContainer;
 
 /**
- * This service reads {@code machine-ticks.yml} and allows server owners to override
- * how many Slimefun ticks a single operation of an {@link AContainer} machine takes.
+ * This service reads {@code machine-speed.yml} and allows server owners to configure a speed multiplier
+ * for every {@link AContainer} machine.
  * <p>
+ * A multiplier of {@code 2.0} makes every recipe of the machine twice as fast, {@code 0.5} twice as slow
+ * and {@code 1.0} keeps the duration of the recipes. The ratio between recipes is preserved.
  * One Slimefun tick equals {@code URID.custom-ticker-delay} Minecraft ticks
- * (10 by default, which is 0.5 seconds).
- * A value of {@code -1} (or a missing entry) means the machine keeps the duration of its recipes.
+ * (10 by default, which is 0.5 seconds), so an operation can never take less than one tick.
  */
-public class MachineTickService {
+public class MachineSpeedService {
 
     /**
-     * The value which means "do not override, use the recipe's own duration".
+     * The multiplier which keeps the duration of the recipes.
      */
-    public static final int DEFAULT = -1;
+    public static final double DEFAULT = 1.0;
 
     private final Config config;
-    private final Map<String, Integer> overrides = new ConcurrentHashMap<>();
+    private final Map<String, Double> multipliers = new ConcurrentHashMap<>();
 
-    public MachineTickService(@Nonnull Config config) {
+    public MachineSpeedService(@Nonnull Config config) {
         this.config = config;
         config.getConfiguration()
                 .options()
-                .header("This file allows you to change how long a machine needs to process one item.\n"
-                        + "The key is the id of the machine, the value is the amount of Slimefun ticks one\n"
-                        + "operation takes. 1 Slimefun tick = 'URID.custom-ticker-delay' Minecraft ticks\n"
-                        + "(10 by default, which is 0.5 seconds).\n"
-                        + "Example: ELECTRIC_ORE_GRINDER: 4 means every operation takes 4 ticks (2 seconds).\n"
+                .header("This file allows you to change how fast a machine processes items.\n"
+                        + "The key is the id of the machine, the value is a speed multiplier.\n"
+                        + "2.0 = twice as fast, 0.5 = twice as slow, 1.0 = default speed.\n"
+                        + "Example: ELECTRIC_ORE_GRINDER: 2.0 makes a 4 second recipe take 2 seconds.\n"
+                        + "The ratio between the recipes of a machine is preserved.\n"
+                        + "One operation takes at least 1 Slimefun tick\n"
+                        + "(1 tick = 'URID.custom-ticker-delay' Minecraft ticks, 10 by default = 0.5 seconds).\n"
                         + "The total energy needed per item stays the same:\n"
                         + "a faster machine consumes more energy per tick.\n"
-                        + "-1 means the machine keeps the duration of its recipes.\n"
-                        + "The minimum is 1. Changes require a server restart.");
+                        + "Changes require a server restart.");
         config.getConfiguration().options().copyHeader(true);
     }
 
@@ -53,12 +55,12 @@ public class MachineTickService {
      *            Whether the file should be saved
      */
     public void register(@Nonnull Collection<SlimefunItem> items, boolean save) {
-        overrides.clear();
+        multipliers.clear();
 
         for (SlimefunItem item : items) {
             if (item instanceof AContainer) {
                 config.setDefaultValue(item.getId(), DEFAULT);
-                load(item.getId(), config.getInt(item.getId()));
+                setMultiplier(item.getId(), config.getConfiguration().getDouble(item.getId(), DEFAULT));
             }
         }
 
@@ -67,22 +69,24 @@ public class MachineTickService {
         }
     }
 
-    private void load(@Nonnull String id, int ticks) {
-        if (ticks == DEFAULT) {
+    void setMultiplier(@Nonnull String id, double multiplier) {
+        if (multiplier == DEFAULT) {
+            multipliers.remove(id);
             return;
         }
 
-        if (ticks < 1) {
+        if (!(multiplier > 0) || Double.isInfinite(multiplier)) {
             Slimefun.logger()
                     .log(
                             Level.WARNING,
-                            "Invalid value ''{0}'' for ''{1}'' in machine-ticks.yml, it must be at least 1 (or -1)."
-                                    + " Using the default duration.",
-                            new Object[] {ticks, id});
+                            "Invalid value ''{0}'' for ''{1}'' in machine-speed.yml, it must be greater than 0."
+                                    + " Using the default speed.",
+                            new Object[] {multiplier, id});
+            multipliers.remove(id);
             return;
         }
 
-        overrides.put(id, ticks);
+        multipliers.put(id, multiplier);
     }
 
     /**
@@ -93,10 +97,17 @@ public class MachineTickService {
      * @param recipeTicks
      *            The duration of the recipe
      *
-     * @return The configured amount of ticks, or {@code recipeTicks} if none was configured
+     * @return The recipe duration divided by the configured multiplier, rounded, but at least 1
+     *         (the recipe duration itself if no multiplier was configured)
      */
     public int getTicks(@Nonnull String id, int recipeTicks) {
-        return overrides.getOrDefault(id, recipeTicks);
+        Double multiplier = multipliers.get(id);
+
+        if (multiplier == null) {
+            return recipeTicks;
+        }
+
+        return (int) Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(recipeTicks / multiplier)));
     }
 
     /**
