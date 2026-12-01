@@ -3,8 +3,12 @@ package io.github.thebusybiscuit.slimefun4.core.services;
 import io.github.bakedlibs.dough.config.Config;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import javax.annotation.Nonnull;
@@ -28,6 +32,7 @@ public class MachineSpeedService {
 
     private final Config config;
     private final Map<String, Double> multipliers = new ConcurrentHashMap<>();
+    private final Set<String> machineIds = ConcurrentHashMap.newKeySet();
 
     public MachineSpeedService(@Nonnull Config config) {
         this.config = config;
@@ -56,9 +61,11 @@ public class MachineSpeedService {
      */
     public void register(@Nonnull Collection<SlimefunItem> items, boolean save) {
         multipliers.clear();
+        machineIds.clear();
 
         for (SlimefunItem item : items) {
             if (item instanceof AContainer) {
+                machineIds.add(item.getId());
                 config.setDefaultValue(item.getId(), DEFAULT);
                 double multiplier = config.getConfiguration().getDouble(item.getId(), DEFAULT);
 
@@ -79,20 +86,80 @@ public class MachineSpeedService {
     }
 
     /**
+     * @return Whether the given multiplier can be used
+     */
+    public static boolean isValid(double multiplier) {
+        return multiplier > 0 && !Double.isInfinite(multiplier);
+    }
+
+    /**
      * @return Whether the given multiplier was valid and has been applied
      */
     boolean setMultiplier(@Nonnull String id, double multiplier) {
-        multipliers.remove(id);
-
-        if (!(multiplier > 0) || Double.isInfinite(multiplier)) {
+        if (!isValid(multiplier)) {
             return false;
         }
 
-        if (multiplier != DEFAULT) {
+        if (multiplier == DEFAULT) {
+            multipliers.remove(id);
+        } else {
             multipliers.put(id, multiplier);
         }
 
         return true;
+    }
+
+    /**
+     * Sets the multiplier of a machine, takes effect for operations started afterwards
+     * and saves it to the file.
+     *
+     * @return Whether the multiplier was valid
+     */
+    public boolean set(@Nonnull String id, double multiplier) {
+        if (!setMultiplier(id, multiplier)) {
+            return false;
+        }
+
+        config.setValue(id, multiplier);
+        config.save();
+        return true;
+    }
+
+    /**
+     * Sets the multiplier of every registered machine and saves the file once.
+     *
+     * @return The amount of machines changed, or -1 if the multiplier was invalid
+     */
+    public int setAll(double multiplier) {
+        if (!isValid(multiplier)) {
+            return -1;
+        }
+
+        for (String id : machineIds) {
+            setMultiplier(id, multiplier);
+            config.setValue(id, multiplier);
+        }
+
+        config.save();
+        return machineIds.size();
+    }
+
+    public boolean isMachine(@Nonnull String id) {
+        return machineIds.contains(id);
+    }
+
+    public double getMultiplier(@Nonnull String id) {
+        return multipliers.getOrDefault(id, DEFAULT);
+    }
+
+    /**
+     * @return The ids of all machines which can be configured, sorted
+     */
+    @Nonnull
+    public List<String> getMachineIds() {
+        List<String> list = new ArrayList<>(machineIds);
+        Collections.sort(list);
+        return list;
     }
 
     /**

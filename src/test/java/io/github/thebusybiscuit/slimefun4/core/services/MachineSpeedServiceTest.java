@@ -79,6 +79,23 @@ class MachineSpeedServiceTest {
     }
 
     @Test
+    void commandValuesAreSavedToTheFile(@TempDir Path dir) {
+        MachineSpeedService service = create(dir);
+
+        Assertions.assertTrue(service.set("ELECTRIC_ORE_GRINDER", 2.0));
+        Assertions.assertEquals(2.0, service.getMultiplier("ELECTRIC_ORE_GRINDER"));
+        Assertions.assertEquals(4, service.getTicks("ELECTRIC_ORE_GRINDER", 8));
+        Assertions.assertEquals(
+                2.0,
+                new Config(new File(dir.toFile(), "machine-speed.yml"))
+                        .getConfiguration()
+                        .getDouble("ELECTRIC_ORE_GRINDER"));
+
+        Assertions.assertFalse(service.set("ELECTRIC_ORE_GRINDER", -1));
+        Assertions.assertEquals(2.0, service.getMultiplier("ELECTRIC_ORE_GRINDER"));
+    }
+
+    @Test
     void totalEnergyStaysTheSame() {
         for (int perTick : new int[] {1, 7, 30, 512}) {
             for (int base : new int[] {1, 8, 20}) {

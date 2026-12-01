@@ -4,6 +4,7 @@ import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.core.commands.SlimefunCommand;
 import io.github.thebusybiscuit.slimefun4.core.commands.SubCommand;
+import io.github.thebusybiscuit.slimefun4.core.services.MachineSpeedService;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import java.util.Locale;
 import javax.annotation.Nonnull;
@@ -26,6 +27,11 @@ public class TickCommand extends SubCommand {
     @Override
     public void onExecute(@Nonnull CommandSender sender, @Nonnull String[] args) {
         if (sender.hasPermission("slimefun.command.tick") || sender instanceof ConsoleCommandSender) {
+            if (args.length >= 2 && (args[1].equalsIgnoreCase("speed") || args[1].equalsIgnoreCase("machine"))) {
+                onSpeed(sender, args);
+                return;
+            }
+
             if (args.length == 1) {
                 Slimefun.getTickerTask().setTickFreeze(!Slimefun.getTickerTask().isTickFreeze());
                 Slimefun.getLocalization()
@@ -183,6 +189,85 @@ public class TickCommand extends SubCommand {
         } else {
             Slimefun.getLocalization().sendMessage(sender, "messages.no-permission", true);
         }
+    }
+
+    /**
+     * Handles {@code /sf tick speed (<machine id> | all) [<multiplier>]}.
+     */
+    private void onSpeed(@Nonnull CommandSender sender, @Nonnull String[] args) {
+        MachineSpeedService service = Slimefun.getMachineSpeedService();
+
+        if (args.length < 3 || args.length > 4) {
+            sendSpeedUsage(sender);
+            return;
+        }
+
+        boolean all = args[2].equalsIgnoreCase("all");
+        String id = args[2].toUpperCase(Locale.ROOT);
+
+        if (args.length == 3) {
+            if (all) {
+                sendSpeedUsage(sender);
+            } else if (service.isMachine(id)) {
+                Slimefun.getLocalization()
+                        .sendMessage(
+                                sender,
+                                "messages.tick-speed-query",
+                                true,
+                                msg -> msg.replace("%id%", id)
+                                        .replace("%speed%", String.valueOf(service.getMultiplier(id))));
+            } else {
+                Slimefun.getLocalization().sendMessage(sender, "messages.not-found", true);
+            }
+            return;
+        }
+
+        if (!all && !service.isMachine(id)) {
+            Slimefun.getLocalization().sendMessage(sender, "messages.not-found", true);
+            return;
+        }
+
+        double speed;
+        try {
+            speed = Double.parseDouble(args[3]);
+        } catch (NumberFormatException e) {
+            Slimefun.getLocalization().sendMessage(sender, "messages.not-a-number", true);
+            return;
+        }
+
+        if (!MachineSpeedService.isValid(speed)) {
+            Slimefun.getLocalization().sendMessage(sender, "messages.tick-speed-invalid", true);
+            return;
+        }
+
+        String shown = String.valueOf(speed);
+
+        if (all) {
+            int count = service.setAll(speed);
+            Slimefun.getLocalization()
+                    .sendMessage(
+                            sender,
+                            "messages.tick-speed-set-all",
+                            true,
+                            msg -> msg.replace("%count%", String.valueOf(count)).replace("%speed%", shown));
+        } else {
+            service.set(id, speed);
+            Slimefun.getLocalization()
+                    .sendMessage(
+                            sender,
+                            "messages.tick-speed-set",
+                            true,
+                            msg -> msg.replace("%id%", id).replace("%speed%", shown));
+        }
+    }
+
+    private void sendSpeedUsage(@Nonnull CommandSender sender) {
+        Slimefun.getLocalization()
+                .sendMessage(
+                        sender,
+                        "messages.usage",
+                        true,
+                        msg -> msg.replace("%usage%", "/sf tick speed (<machine id> | all) <multiplier>"));
     }
 
     @Nonnull

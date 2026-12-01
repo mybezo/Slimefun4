@@ -226,6 +226,10 @@ messages:
   tick-freeze-predicate-reset: '&eThe custom Tick Freeze predicate has been reset'
   tick-freeze-on: 'ON'
   tick-freeze-off: 'OFF'
+  tick-speed-set: '&eSpeed of &f%id% &eis now &f%speed%x'
+  tick-speed-set-all: '&eSpeed of &f%count% &emachines is now &f%speed%x'
+  tick-speed-query: '&e%id% speed: &f%speed%x'
+  tick-speed-invalid: '&cThe speed must be greater than 0'
   wrong-world: 'Not in the same world! Cannot highlight the block!'
 
   multi-tool:
