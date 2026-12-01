@@ -16,7 +16,7 @@ import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.AContainer;
 
 /**
  * This service reads {@code machine-speed.yml} and allows server owners to configure a speed multiplier
- * for every {@link AContainer} machine.
+ * for every {@link AContainer} machine. Compressed machines follow the multiplier of their original machine.
  * <p>
  * A multiplier of {@code 2.0} makes every recipe of the machine twice as fast, {@code 0.5} twice as slow
  * and {@code 1.0} keeps the duration of the recipes. The ratio between recipes is preserved.
@@ -64,7 +64,8 @@ public class MachineSpeedService {
         machineIds.clear();
 
         for (SlimefunItem item : items) {
-            if (item instanceof AContainer) {
+            // Compressed machines use the speed of their original machine
+            if (item instanceof AContainer machine && machine.getCompressedBase() == null) {
                 machineIds.add(item.getId());
                 config.setDefaultValue(item.getId(), DEFAULT);
                 double multiplier = config.getConfiguration().getDouble(item.getId(), DEFAULT);

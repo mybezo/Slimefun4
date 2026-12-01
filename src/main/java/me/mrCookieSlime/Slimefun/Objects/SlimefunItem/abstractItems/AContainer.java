@@ -627,12 +627,29 @@ public abstract class AContainer extends SlimefunItem
     }
 
     /**
+     * This returns the id which is used to look up the speed multiplier of this machine.
+     * A compressed machine uses the id of its original machine.
+     *
+     * @return The id of the original machine
+     */
+    @Nonnull
+    public String getSpeedId() {
+        AContainer machine = this;
+
+        while (machine.compressedBase != null && machine.compressedBase != machine) {
+            machine = machine.compressedBase;
+        }
+
+        return machine.getId();
+    }
+
+    /**
      * This applies the speed multiplier of this machine to a freshly created operation.
      */
     @Nonnull
     private CraftingOperation applySpeed(@Nonnull CraftingOperation operation) {
         int base = operation.getBaseTicks();
-        int ticks = Slimefun.getMachineSpeedService().getTicks(getId(), base);
+        int ticks = Slimefun.getMachineSpeedService().getTicks(getSpeedId(), base);
 
         if (ticks == operation.getTotalTicks()) {
             return operation;
