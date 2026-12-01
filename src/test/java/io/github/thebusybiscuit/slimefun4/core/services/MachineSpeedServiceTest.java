@@ -3,11 +3,24 @@ package io.github.thebusybiscuit.slimefun4.core.services;
 import io.github.bakedlibs.dough.config.Config;
 import java.io.File;
 import java.nio.file.Path;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockbukkit.mockbukkit.MockBukkit;
 
 class MachineSpeedServiceTest {
+
+    @BeforeAll
+    static void load() {
+        MockBukkit.mock();
+    }
+
+    @AfterAll
+    static void unload() {
+        MockBukkit.unmock();
+    }
 
     private MachineSpeedService create(Path dir) {
         return new MachineSpeedService(new Config(new File(dir.toFile(), "machine-speed.yml")));
@@ -56,9 +69,9 @@ class MachineSpeedServiceTest {
     @Test
     void invalidValuesAreIgnored(@TempDir Path dir) {
         MachineSpeedService service = create(dir);
-        service.setMultiplier("ELECTRIC_ORE_GRINDER", 0);
-        service.setMultiplier("ELECTRIC_FURNACE", -2);
-        service.setMultiplier("ELECTRIC_PRESS", Double.NaN);
+        Assertions.assertFalse(service.setMultiplier("ELECTRIC_ORE_GRINDER", 0));
+        Assertions.assertFalse(service.setMultiplier("ELECTRIC_FURNACE", -2));
+        Assertions.assertFalse(service.setMultiplier("ELECTRIC_PRESS", Double.NaN));
 
         Assertions.assertEquals(8, service.getTicks("ELECTRIC_ORE_GRINDER", 8));
         Assertions.assertEquals(8, service.getTicks("ELECTRIC_FURNACE", 8));

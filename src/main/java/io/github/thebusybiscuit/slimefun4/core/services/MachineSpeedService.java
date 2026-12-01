@@ -60,7 +60,16 @@ public class MachineSpeedService {
         for (SlimefunItem item : items) {
             if (item instanceof AContainer) {
                 config.setDefaultValue(item.getId(), DEFAULT);
-                setMultiplier(item.getId(), config.getConfiguration().getDouble(item.getId(), DEFAULT));
+                double multiplier = config.getConfiguration().getDouble(item.getId(), DEFAULT);
+
+                if (!setMultiplier(item.getId(), multiplier)) {
+                    Slimefun.logger()
+                            .log(
+                                    Level.WARNING,
+                                    "Invalid value ''{0}'' for ''{1}'' in machine-speed.yml, it must be greater than 0."
+                                            + " Using the default speed.",
+                                    new Object[] {multiplier, item.getId()});
+                }
             }
         }
 
@@ -69,24 +78,21 @@ public class MachineSpeedService {
         }
     }
 
-    void setMultiplier(@Nonnull String id, double multiplier) {
-        if (multiplier == DEFAULT) {
-            multipliers.remove(id);
-            return;
-        }
+    /**
+     * @return Whether the given multiplier was valid and has been applied
+     */
+    boolean setMultiplier(@Nonnull String id, double multiplier) {
+        multipliers.remove(id);
 
         if (!(multiplier > 0) || Double.isInfinite(multiplier)) {
-            Slimefun.logger()
-                    .log(
-                            Level.WARNING,
-                            "Invalid value ''{0}'' for ''{1}'' in machine-speed.yml, it must be greater than 0."
-                                    + " Using the default speed.",
-                            new Object[] {multiplier, id});
-            multipliers.remove(id);
-            return;
+            return false;
         }
 
-        multipliers.put(id, multiplier);
+        if (multiplier != DEFAULT) {
+            multipliers.put(id, multiplier);
+        }
+
+        return true;
     }
 
     /**
