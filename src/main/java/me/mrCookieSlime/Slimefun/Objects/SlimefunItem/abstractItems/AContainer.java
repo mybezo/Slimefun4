@@ -610,11 +610,7 @@ public abstract class AContainer extends SlimefunItem
      * so that the total energy of the operation stays the same.
      */
     private boolean takeOperationCharge(@Nonnull Location l, @Nonnull CraftingOperation operation) {
-        long perTick = getEnergyConsumption();
-
-        if (operation instanceof BatchCraftingOperation batchOperation) {
-            perTick *= batchOperation.getBatch();
-        }
+        long perTick = getOperationEnergy(operation);
 
         if (operation.getBaseTicks() == operation.getTotalTicks()) {
             return operation instanceof BatchCraftingOperation ? takeCharge(l, perTick) : takeCharge(l);
@@ -656,6 +652,27 @@ public abstract class AContainer extends SlimefunItem
         }
 
         return machine.getId();
+    }
+
+    /**
+     * This returns the energy one tick of the given operation costs, without the speed multiplier.
+     * Batches cost the energy of every recipe in them. A machine which charges more than
+     * {@link #getEnergyConsumption()} per tick can override this, so the speed multiplier scales
+     * the right amount.
+     *
+     * @param operation
+     *            The running operation
+     *
+     * @return The energy per tick of this operation
+     */
+    protected long getOperationEnergy(@Nonnull CraftingOperation operation) {
+        long perTick = getEnergyConsumption();
+
+        if (operation instanceof BatchCraftingOperation batchOperation) {
+            perTick *= batchOperation.getBatch();
+        }
+
+        return perTick;
     }
 
     /**
