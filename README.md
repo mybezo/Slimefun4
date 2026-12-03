@@ -40,6 +40,8 @@ while presenting everything in English, just like the [official Slimefun](https:
 - **No reactor holograms**: Nuclear and Nether Star Reactors no longer show a floating coolant percentage.
 - **Works with existing worlds**: items created with the Chinese build (soulbound items, limited-use items,
   spawners) keep working. Blocks that are already placed keep their old look until they are replaced.
+- **Machine speed**: a speed multiplier for every machine in `machine-speed.yml` or with `/sf tick speed`, and an
+  automatic mode that makes the machines keep up when the Slimefun tick slows down. See the *Machine speed* section below.
 
 ## :floppy_disk: Download
 
@@ -68,6 +70,84 @@ Builds of every branch and pull request can also be downloaded from the
 > **Switching from the Chinese build?** Your existing `plugins/Slimefun/config.yml` is not overwritten,
 > so it may still say `language: zh-CN`. Change it to `language: en` and restart.
 > If you still have legacy file-based data, run `/sf migrate confirm` once the server has started.
+
+## :zap: Machine speed
+
+Every machine of this edition, and of the addons listed in the *Addons for this edition* section, has a **speed multiplier**.
+The multipliers live in `plugins/Slimefun/machine-speed.yml`, which is created on the first start with every machine
+set to `1.0` (the default speed):
+
+```yaml
+ELECTRIC_ORE_GRINDER: 2.0   # twice as fast (a 4 second recipe takes 2 seconds)
+ELECTRIC_FURNACE: 1.0       # default speed
+ELECTRIC_PRESS: 0.5         # half as fast
+```
+
+A machine never works faster than one Slimefun tick (0.5 s with the default ticker). The ratio between the recipes of a
+machine is kept, compressed machines use the speed of their original machine, and the **energy per tick follows the
+speed, so the energy of one product stays the same**. Only durations and energy change: **no item is ever modified**,
+so machines made before and after a change stay the same item (stacking, Networks, Quantum storage).
+
+### Commands
+
+All of them need the `slimefun.command.tick` permission (or the console).
+
+| Command | What it does |
+|---|---|
+| `/sf tick speed <id> <multiplier>` | Set the speed of one machine, e.g. `/sf tick speed ELECTRIC_ORE_GRINDER 2` |
+| `/sf tick speed all <multiplier>` | Set the speed of every machine (`/sf tick speed all 1` resets everything) |
+| `/sf tick speed <id>` | Show the multiplier of a machine |
+| `/sf tick speed auto on` / `off` | Turn the automatic compensation on or off |
+| `/sf tick speed status` | Show the automatic mode, the current factor, the maximum and the generator setting |
+| `/sf tick speed reload` | Reload `machine-speed.yml` without a restart |
+
+A change from a command is saved to the file and applies to operations started afterwards.
+
+### Automatic compensation
+
+On a busy server one round of the Slimefun ticker can take much longer than its 0.5 seconds, and every machine slows down
+with it. With `settings.auto` the time between two rounds is measured and the machines work faster by that factor, so a
+recipe takes about the same real time as on a quiet server. The factor is smoothed and capped by `settings.max-factor`.
+It does not lower the load of the server: it only hides the slowdown.
+
+```yaml
+settings:
+  auto: false          # turn it on with /sf tick speed auto on
+  max-factor: 8.0      # the highest factor the automatic mode may use
+  generators: true     # generators produce the same factor more energy per tick
+```
+
+Fuel-based generators burn their fuel at the normal rate, so with the automatic mode one fuel gives more energy in total.
+Set `generators: false` if you do not want that.
+
+### For addon developers
+
+The service is `Slimefun.getMachineSpeedService()`:
+
+- `registerMachine(id)` lists a machine that is not an `AContainer` in `machine-speed.yml`.
+- `getTicks(id, baseTicks)` gives the duration of an operation, and `getSpeed(id)` the multiplier (times the automatic factor),
+  so the energy per tick can be scaled with it.
+- `AContainer` machines work without changes. A machine can override `hasSpeedMultiplier()`, `getSpeedId()` (compressed
+  machines return the id of the original) and `getOperationEnergy(operation)`.
+
+Addons can look the service up with reflection, so they still run on a Slimefun without it. The addons below show how.
+
+## :electric_plug: Addons for this edition
+
+These forks of the addons work with this edition and support the machine speed:
+
+| Addon | Machine speed for | Builds |
+|---|---|---|
+| [Supreme](https://github.com/mybezo/Supreme) | Foundry, forges, Magic Altar, fabricators, Electric Crafter, Tech machines, Mob and MobTech Collector, Virtual Garden and Aquarium, quarries (and the compressed machines) | [Actions](https://github.com/mybezo/Supreme/actions) |
+| [DynaTech](https://github.com/mybezo/DynaTech) | Growth Chambers, Mineralized Apiary, Material Hive, Seed Plucker, Bandaid Manager (and the compressed chambers) | [Actions](https://github.com/mybezo/DynaTech/actions) |
+| [Magic Fishing](https://github.com/mybezo/Magic-Fishing) | Magic Fish Refineries and the Magic Aquarium (and the compressed refineries) | [Actions](https://github.com/mybezo/Magic-Fishing/actions) |
+| [Infinity Expansion 2](https://github.com/mybezo/InfinityExpansion2) | Quarries, Stoneworks, growing machines, hopper machines, material generators, Void Harvester, Singularity Constructor, Mob Simulation Chamber | [Actions](https://github.com/mybezo/InfinityExpansion2/actions) |
+| [Genetic Chickengineering](https://github.com/mybezo/GeneticChickengineering) | Private Coop, Growth Chamber, Genetic Sequencer, Restoration Chamber, Excitation Chambers (and the compressed ones) | [Actions](https://github.com/mybezo/GeneticChickengineering/actions) |
+| [FN Amplifications](https://github.com/mybezo/FN-FAL-s-Amplifications) | Ingot Condenser, Compressor, Transformer, Recycler, Machine Downgrader, Block Breaker, material generators | [Actions](https://github.com/mybezo/FN-FAL-s-Amplifications/actions) |
+| [FastMachines](https://github.com/mybezo/FastMachines) | Bulk crafting machines (no machine speed) | [Actions](https://github.com/mybezo/FastMachines/actions) |
+| [Networks Expansion](https://github.com/mybezo/NetworksExp-GuGuFork) | Cargo and storage networks (own `/networks tick`, no machine speed) | [Actions](https://github.com/mybezo/NetworksExp-GuGuFork/actions) |
+
+Generators of every addon that uses the standard energy network are covered by the automatic mode.
 
 ## :computer: Building from source
 
